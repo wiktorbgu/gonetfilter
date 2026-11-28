@@ -93,25 +93,82 @@ This is a focused result for the tested ruleset and kernel, not a claim of full 
 
 ### Unified binary
 
-The combined executable dispatches by `argv[0]` when invoked through symlinks, or by an explicit subcommand:
+The combined executable `gonetfilter` dispatches to a frontend based on the name
+used to invoke it (for example, through a symbolic link), or through an explicit
+subcommand:
 
 ```sh
 gonetfilter iptables -t nat -L
 gonetfilter nft list ruleset
 ```
 
-Install the combined executable and aliases:
+#### Install from a GitHub Release
+
+Choose the archive matching the device's CPU architecture from the project's
+GitHub Releases. Each archive contains **one executable file, `gonetfilter`**.
+The aliases are intentionally not included: create them on the target system
+after installing the binary, so they point to the correct installed location.
+
+Example for ARMv7 and release `v0.1.0` (replace the architecture and version as
+needed):
 
 ```sh
+VERSION=0.1.0
+ARCH=armv7
+ASSET="gonetfilter-linux-${ARCH}-v${VERSION}.tar.gz"
+
+curl -fL "https://github.com/wiktorbgu/gonetfilter/releases/download/v${VERSION}/${ASSET}" \
+  -o gonetfilter.tar.gz
+
+tar -xzf gonetfilter.tar.gz
 install -m 0755 gonetfilter /usr/sbin/gonetfilter
-ln -sf gonetfilter /usr/sbin/iptables
-ln -sf gonetfilter /usr/sbin/iptables-legacy
-ln -sf gonetfilter /usr/sbin/ip6tables
-ln -sf gonetfilter /usr/sbin/ip6tables-legacy
-ln -sf gonetfilter /usr/sbin/nft
 ```
 
-Running `nft` without arguments displays a two-line summary; `nft --help` shows the supported command subset and examples.
+Create links only for the frontends you need. The links must be in a directory
+on `PATH` and point to the installed `gonetfilter` binary. For example, if
+`/usr/sbin` is the intended command directory:
+
+```sh
+cd /usr/sbin
+ln -s gonetfilter iptables
+ln -s gonetfilter iptables-legacy
+ln -s gonetfilter ip6tables
+ln -s gonetfilter ip6tables-legacy
+ln -s gonetfilter nft
+```
+
+Check existing files before creating links. Do not overwrite system firewall
+utilities unless you intend to replace them and have kept a way to restore
+them. On systems where the command directory is read-only, install into a
+writable directory on `PATH` instead.
+
+Running `gonetfilter` without arguments displays usage information; use the
+frontend subcommand or an alias to invoke a frontend.
+
+
+## GitHub Releases
+
+Release builds are started manually from the repository's **Actions** tab using
+the **Build and Release** workflow. The workflow reads the default release
+version from `cmd/gonetfilter/main.go`, runs the tests, builds the unified
+binary for four Linux targets, and publishes one `.tar.gz` archive per target.
+
+| Release asset | Target |
+|---|---|
+| `gonetfilter-linux-armv5-v<VERSION>.tar.gz` | ARMv5 |
+| `gonetfilter-linux-armv7-v<VERSION>.tar.gz` | ARMv7 |
+| `gonetfilter-linux-arm64-v<VERSION>.tar.gz` | ARM64 / ARMv8 |
+| `gonetfilter-linux-amd64-v<VERSION>.tar.gz` | AMD64 / x86-64 |
+
+Each archive contains only the `gonetfilter` executable. Symbolic links are
+created during installation on the target device.
+
+To publish a new version, update the `version` value in
+`cmd/gonetfilter/main.go`, commit that change, then manually run the workflow.
+After a successful run, download the matching architecture archive from the
+GitHub Release's **Assets** section. The version in the source must be updated
+before publishing another release; a tag/release with an already-used version
+cannot be published as a new release under the same tag.
 
 ## Build
 

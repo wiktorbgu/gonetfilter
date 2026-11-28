@@ -93,25 +93,82 @@ nft --help
 
 ### Объединённый бинарник
 
-Объединённый исполняемый файл выбирает утилиту по `argv[0]` при запуске через символические ссылки либо по явно указанной подкоманде:
+Объединённый исполняемый файл `gonetfilter` выбирает фронтенд по имени, под
+которым запущен (например, через символическую ссылку), либо по явно указанной
+подкоманде:
 
 ```sh
 gonetfilter iptables -t nat -L
 gonetfilter nft list ruleset
 ```
 
-Установка объединённого бинарника и ссылок-алиасов:
+#### Установка из GitHub Release
+
+Выберите в GitHub Releases архив, соответствующий архитектуре процессора
+устройства. Каждый архив содержит **один исполняемый файл `gonetfilter`**.
+Ссылки-алиасы намеренно не включены: их нужно создать на целевой системе после
+установки бинарника, чтобы они указывали на правильный путь.
+
+Пример для ARMv7 и релиза `v0.1.0` (замените архитектуру и версию при
+необходимости):
 
 ```sh
+VERSION=0.1.0
+ARCH=armv7
+ASSET="gonetfilter-linux-${ARCH}-v${VERSION}.tar.gz"
+
+curl -fL "https://github.com/wiktorbgu/gonetfilter/releases/download/v${VERSION}/${ASSET}" \
+  -o gonetfilter.tar.gz
+
+tar -xzf gonetfilter.tar.gz
 install -m 0755 gonetfilter /usr/sbin/gonetfilter
-ln -sf gonetfilter /usr/sbin/iptables
-ln -sf gonetfilter /usr/sbin/iptables-legacy
-ln -sf gonetfilter /usr/sbin/ip6tables
-ln -sf gonetfilter /usr/sbin/ip6tables-legacy
-ln -sf gonetfilter /usr/sbin/nft
 ```
 
-Запуск `nft` без аргументов показывает краткую справку из двух строк; `nft --help` выводит поддерживаемое подмножество команд и примеры.
+Создайте ссылки только для нужных фронтендов. Они должны находиться в каталоге
+из `PATH` и указывать на установленный бинарник `gonetfilter`. Например, если
+для команд используется `/usr/sbin`:
+
+```sh
+cd /usr/sbin
+ln -s gonetfilter iptables
+ln -s gonetfilter iptables-legacy
+ln -s gonetfilter ip6tables
+ln -s gonetfilter ip6tables-legacy
+ln -s gonetfilter nft
+```
+
+Перед созданием ссылок проверьте, нет ли там существующих файлов. Не заменяйте
+системные firewall-утилиты, если вы не собираетесь их заменить и не сохранили
+способ восстановления. Если каталог команд доступен только для чтения,
+установите бинарник в другой доступный каталог из `PATH`.
+
+Запуск `gonetfilter` без аргументов показывает справку. Для запуска фронтенда
+используйте подкоманду или соответствующую ссылку.
+
+
+## GitHub Releases
+
+Релизная сборка запускается вручную из вкладки **Actions** репозитория через
+workflow **Build and Release**. Workflow читает версию по умолчанию из
+`cmd/gonetfilter/main.go`, запускает тесты, собирает объединённый бинарник для
+четырёх Linux-целей и публикует отдельный архив `.tar.gz` для каждой.
+
+| Файл релиза | Целевая архитектура |
+|---|---|
+| `gonetfilter-linux-armv5-v<VERSION>.tar.gz` | ARMv5 |
+| `gonetfilter-linux-armv7-v<VERSION>.tar.gz` | ARMv7 |
+| `gonetfilter-linux-arm64-v<VERSION>.tar.gz` | ARM64 / ARMv8 |
+| `gonetfilter-linux-amd64-v<VERSION>.tar.gz` | AMD64 / x86-64 |
+
+Каждый архив содержит только исполняемый файл `gonetfilter`. Символические
+ссылки создаются при установке на целевом устройстве.
+
+Чтобы выпустить новую версию, обновите значение `version` в
+`cmd/gonetfilter/main.go`, закоммитьте изменение, затем вручную запустите
+workflow. После успешного выполнения скачайте архив нужной архитектуры из
+раздела **Assets** GitHub Release. Перед следующим релизом нужно обновить
+версию в исходнике: уже опубликованный тег/релиз нельзя повторно использовать
+для нового релиза.
 
 ## Сборка
 

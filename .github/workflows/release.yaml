@@ -1,0 +1,59 @@
+name: Build and Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Read version from source
+        id: version
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's/^var version = "\([^"]*\)"/\1/p' cmd/gonetfilter/main.go)"
+          if [ -z "$VERSION" ]; then
+            echo "Could not read version from cmd/gonetfilter/main.go" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Release version: $VERSION"
+
+      - name: Run tests
+        run: go test ./...
+
+      - name: Build all architectures
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./scripts/build.sh unified all
+
+      - name: Package one binary per architecture
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist/release
+
+          for ARCH in armv5 armv7 arm64 amd64; do
+            tar -czf "dist/release/gonetfilter-linux-${ARCH}-v${VERSION}.tar.gz" \
+              -C "dist/${ARCH}/unified" gonetfilter
+          done
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: GoNetFilter v${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          files: dist/release/*.tar.gz
